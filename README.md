@@ -65,18 +65,22 @@ at home [pushed to a Samsung Frame TV](#display-it-on-a-samsung-frame-tv-optiona
 - **Species names** (optional) - a line of names along the bottom of the
   collage, common and/or scientific at any size, so a bird you don't
   recognise can be looked up (tap a name for its details). Also lists any
-  species the library has no artwork for yet.
+  species the library has no artwork for yet. Or write each name right under
+  its bird instead (`labels`); the birds pack around the names.
 - **Stats** - an editorial detection timeline plus by-period counts, top
   species, and the newest additions to your life list.
 - **Atlas** - a field-guide card grid of every species ever heard, with
   playback of the latest recording and client-rendered spectrograms.
+- **Latest bird** (optional) - a fourth view with just the most recently
+  heard bird, full size: its name, how long ago it was heard and how sure
+  BirdNET was. It changes as new detections come in.
 - **Detail modals** - per-species recording history with scrubbable
   spectrograms, Wikipedia descriptions, rarity, and an info button that opens
   the Wikipedia article, plus an optional **reference call** (from Xeno-Canto) to
   compare against your own recordings. A tap can open the details, play
   the call, or both.
-- **2,521 illustrations** - 1,283 species (North American + European /
-  eBird region DE + Australian / eBird region AU), a perched pose and, for
+- **2,709 illustrations** - 1,391 species (North American + European /
+  eBird region DE + Australian / eBird region AU + New Zealand), a perched pose and, for
   anything that flies, a flight pose, lazy-loaded per detected species (no
   bulk download). A [regeneration pipeline](avian/scripts/README.md) builds
   sets for other regions.
@@ -226,15 +230,20 @@ All editable in the visual editor; YAML equivalents:
 
 ```yaml
 type: custom:habird-card
-view: collage                # collage | stats | atlas - what this card shows
+view: collage                # collage | stats | atlas | latest - what this card shows
 view_selector: true          # false hides the switcher (single-view cards;
                              #   put a collage card, a stats card and an
                              #   atlas card on one dashboard if you like)
+latest_view: false           # true adds the latest-bird view to the switcher
+                             #   (see Latest bird below); view: latest turns
+                             #   it on too
 title: ""                    # empty = no title; set any text for a heading
                              #   (birds pack around it, clock-style)
 names: off                   # species-name strip along the bottom of the
                              #   collage: off | common | scientific | both
 names_size: 13               # font size of that strip, in px
+labels: off                  # each bird's name under it in the collage:
+                             #   off | common | scientific (size: names_size)
 window: "24"                 # time window in hours, "today" or "all" - the
                              #   card has no on-screen picker; this is the
                              #   window. "24" is the rolling 24 hours;
@@ -331,6 +340,36 @@ that isn't an open-ended situation: see [Missing artwork for your
 area?](#missing-artwork-for-your-area) - your station's species list is
 finite, so one pass of the art pipeline closes every gap for good.
 
+**Name beside each bird** (`labels`, default off): writes each bird's name
+right under it in the collage - `common` or `scientific` - at the same size
+as the strip (`names_size`). The packing treats each name as part of its
+bird, so a name never sits on another bird, on the clock or on the strip;
+birds simply pack a little further apart, and shrink a little on a busy day
+to make room. On a very crowded plate, birds that can't fit their name go
+without it - a name never costs a bird its place (the strip still lists them
+all). Tapping a name opens that bird, like tapping the bird. Use it
+on its own or alongside the strip.
+
+**Latest bird** (`latest_view`, default off): a fourth view, after the
+atlas, showing only the most recently heard bird instead of the whole
+flock - its perched illustration as large as the card allows, its name
+(common and scientific; `names: common` or `names: scientific` keeps just
+one), how long ago it was heard with the clock time, and that detection's
+confidence. It follows the card's time window, so when nothing has been
+heard in the window it says so. It moves on as soon as a new detection
+arrives (by MQTT, the live stream or the refresh interval), and tapping the
+bird opens its details like a tap in the collage. For a card that is
+*only* the latest bird:
+
+```yaml
+type: custom:habird-card
+view: latest
+view_selector: false
+```
+
+Without `latest_view` or `view: latest` the card keeps its three views
+exactly as before.
+
 **Weather** reads your Home Assistant weather integration directly through
 the card's own connection - no access token, in your HA units, with
 sunrise/sunset from HA's `sun.sun`. If HA has no weather entity, the card
@@ -360,8 +399,8 @@ each, cached by the browser. For a fully offline install, copy
 
 ### Missing artwork for your area?
 
-The bundled library covers 1,283 species (North American + European / eBird
-region DE + Australian / eBird region AU), so other regions may still have gaps. (Plain photos are deliberately not used as a
+The bundled library covers 1,391 species (North American + European / eBird
+region DE + Australian / eBird region AU + New Zealand), so other regions may still have gaps. (Plain photos are deliberately not used as a
 stand-in - they'd break the kachō-e style and have no silhouette masks
 for the collage packing.)
 
@@ -678,8 +717,12 @@ ring layout). Add it with a **Webpage** dashboard pointing at
 `/local/habird/index.html`, and dress up a specific display with URL params:
 `?wall` / `?corner=top-left` for the clock block, `?ring` / `?hole=0.5` for the
 ring layout, `?names` (or `?names=scientific` / `?names=both`) plus
-`?names_size=18` for the species-name strip. Each has a `config.js` equivalent
-(`AV_CONFIG.names`, `AV_CONFIG.namesSize`); the URL param wins, so one shared
+`?names_size=18` for the species-name strip, `?labels` (or
+`?labels=scientific` / `?labels=off`) for a name under each bird, `?latest`
+to add the latest-bird view and `?view=latest` (or `collage` / `stats` /
+`atlas`) to open on a view. Each has a `config.js` equivalent
+(`AV_CONFIG.names`, `AV_CONFIG.namesSize`, `AV_CONFIG.labels`,
+`AV_CONFIG.latestView`, `AV_CONFIG.view`); the URL param wins, so one shared
 `config.js` can drive several displays that differ only in how they're dressed.
 
 The page is plain static files, so it doesn't need Home Assistant at all:
@@ -691,13 +734,44 @@ review works, and with Private Mode on the proxy can add the
 `Authorization` header server-side instead of `apiToken` sitting in a
 public `config.js`.
 
+### Docker (no Home Assistant)
+
+[`docker/`](docker/) runs the standalone page in nginx next to BirdNET-Go,
+without cloning the repository. The image downloads only the page (about
+4 MB) for the release you pick, and fetches artwork from the same CDN the card
+uses, caching it locally. nginx also proxies `/api/v2/` to BirdNET-Go on the
+same origin, so CORS, the hard-coded `:8080` and the live stream all just
+work, and with Private Mode on it adds your token server-side.
+
+```bash
+mkdir habird && cd habird
+for f in compose.yaml Dockerfile default.conf.template; do
+  curl -fsSLO "https://raw.githubusercontent.com/adamoberley/HABirdDashboard/HABirdDashboard/docker/$f"
+done
+# edit compose.yaml: BIRDNET_GO_URL (and BIRDNET_GO_TOKEN for Private Mode)
+docker compose up -d --build        # open http://<host>:8090/
+```
+
+- **Settings:** copy the page's `config.js` out once
+  (`docker compose cp habird:/usr/share/nginx/html/config.js .`), edit it, and
+  uncomment its volume line in `compose.yaml`. Updates never overwrite it.
+  URL parameters (`?wall`, `?names`, `?ring` …) work as above.
+- **Version:** `HABIRD_REF` in `compose.yaml` pins a release tag (for example
+  `v1.11.0`); the default follows the latest. Rebuild to update:
+  `docker compose up -d --build`.
+- **Offline artwork:** mount a clone's `avian/assets` at
+  `/usr/share/nginx/html/assets` (the commented line in `compose.yaml`);
+  anything missing still falls back to the CDN.
+- Put the service in BirdNET-Go's compose project or network so
+  `http://birdnet-go:8080` resolves, or set `BIRDNET_GO_URL` to its address.
+
 ---
 
 ## Troubleshooting
 
 - **Some birds have no picture.** The most common question, and usually
-  not a bug: the bundled library covers **1,283 species (North American +
-  European / eBird region DE + Australian / eBird region AU)**, so detections
+  not a bug: the bundled library covers **1,391 species (North American +
+  European / eBird region DE + Australian / eBird region AU + New Zealand)**, so detections
   outside it simply have no illustration yet
   (the bird still counts everywhere - it just isn't drawn in the
   collage; turn on `names` to see it listed by name). Three checks, then the fix:
@@ -776,7 +850,7 @@ homeassistant/
     ├── styles.css
     └── favicon.png
 avian/
-├── assets/          # 2,521 bundled illustrations + photo-cutout fallbacks
+├── assets/          # 2,709 bundled illustrations + photo-cutout fallbacks
 └── scripts/         # generate -> cutout -> masks pipeline (Gemini + BiRefNet)
 addons/
 └── birdframe/       # optional app: push the collage to a Samsung Frame TV
